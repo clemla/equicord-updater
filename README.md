@@ -35,7 +35,6 @@ Edit `config.json` to choose the mod repository and the plugins you want:
 {
   "repository": "https://github.com/Equicord/Equicord",
   "plugins": [
-    "https://github.com/D3SOX/vc-notifyUserChanges",
     "https://github.com/clemla/platformSpoofer"
   ]
 }

@@ -46,13 +46,12 @@ Edit `config.json` to choose the mod repository and the plugins you want:
 
 | Command | Description |
 | --- | --- |
-| `bun run main.ts` | Check for updates; build and inject only if something changed. |
-| `bun run main.ts --auto-update` | Same as above. |
-| `bun run main.ts --update` | Pull source and plugin updates without building or injecting. |
-| `bun run main.ts --inject` | Inject the current checkout into Discord (installs dependencies first). |
-| `bun run main.ts --reset` | Delete and reinstall the source checkout, then build and inject. |
-| `--no-restart` | Add to a command to skip relaunching Discord. |
-| `--help` | Show help. |
+| `bun run start` | Check for updates; build and inject only if something changed. |
+| `bun run update` | Same as above (automatic update). |
+| `bun run pull` | Pull source and plugin updates without building or injecting. |
+| `bun run inject` | Inject the current checkout into Discord (installs dependencies first). |
+| `bun run reset` | Delete and reinstall the source checkout, then build and inject. |
+| `bun run help` | Show available CLI options. |
 
 ## 🕒 Automate updates on Windows
 

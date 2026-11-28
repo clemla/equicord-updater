@@ -64,14 +64,14 @@ You can run the updater silently every time you sign in to Windows.
 
 ```vbscript
 Set oShell = CreateObject("WScript.Shell")
-oShell.Run "bun ""E:\Bureau\Applis\Equicord\main.ts"" --auto-update", 0, False
+oShell.Run "bun ""C:\path\to\updater\main.ts"" --auto-update", 0, False
 ```
 
 The `0` hides the console window. The updater runs in the background after Windows startup.
 
 ### Other schedulers
 
-- **Windows Task Scheduler**: create a task triggered at logon or on a schedule, and run `bun.exe` with arguments `"E:\Bureau\Applis\Equicord\main.ts" --auto-update`.
+- **Windows Task Scheduler**: create a task triggered at logon or on a schedule, and run `bun.exe` with arguments `"C:\path\to\updater\main.ts" --auto-update`.
 - **Linux / macOS cron**: add a scheduled command, for example:
 
 ```cron

@@ -6,9 +6,7 @@ on:
         description: Release channel
         required: true
         type: choice
-        options:
-          - release
-          - nightly
+        options: [release, nightly]
       version:
         description: Stable version, for example 1.2.0
         required: false
@@ -19,47 +17,65 @@ jobs:
   build:
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - name: windows-x64
-            os: windows-latest
-            target: node22-win-x64
-            exe: equicord-updater.exe
-          - name: linux-x64
-            os: ubuntu-latest
-            target: node22-linux-x64
-            exe: equicord-updater
-          - name: macos-x64
-            os: macos-13
-            target: node22-macos-x64
-            exe: equicord-updater
-          - name: macos-arm64
-            os: macos-latest
-            target: node22-macos-arm64
-            exe: equicord-updater
+          - { name: windows-x64, os: windows-latest, target: node22-win-x64, exe: equicord-updater.exe }
+          - { name: linux-x64, os: ubuntu-latest, target: node22-linux-x64, exe: equicord-updater }
+          - { name: macos-x64, os: macos-13, target: node22-macos-x64, exe: equicord-updater }
+          - { name: macos-arm64, os: macos-latest, target: node22-macos-arm64, exe: equicord-updater }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install
-      - name: Build executable
+      - name: Set build metadata
         shell: bash
+        env:
+          CHANNEL: ${{ inputs.channel }}
+          VERSION_INPUT: ${{ inputs.version }}
+        run: |
+          if [ "$CHANNEL" = "nightly" ]; then
+            VERSION="nightly-$GITHUB_RUN_NUMBER"
+          else
+            if [ -z "$VERSION_INPUT" ]; then echo "Stable version is required."; exit 1; fi
+            VERSION="v$(echo "$VERSION_INPUT" | sed 's/^v//')"
+          fi
+          echo "UPDATER_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$VERSION" >> "$GITHUB_ENV"
+      - name: Compile executable
+        shell: bash
+        env:
+          CHANNEL: ${{ inputs.channel }}
         run: |
           mkdir -p dist
-          npx esbuild main.ts --bundle --platform=node --format=cjs --target=node22 --outfile=dist/main.cjs
+          npx esbuild main.ts --bundle --platform=node --format=cjs --target=node22 --outfile=dist/main.cjs --define:__UPDATER_VERSION__='"$UPDATER_VERSION"' --define:__UPDATER_CHANNEL__='"$CHANNEL"'
           npx pkg dist/main.cjs --targets ${{ matrix.target }} --output dist/${{ matrix.exe }}
-      - name: Package minimal
+      - name: Package minimal and full
         shell: bash
         run: |
-          mkdir -p package
-          cp dist/${{ matrix.exe }} package/
-          cp config.example.json README.md LICENSE package/
-          tar -czf equicord-updater-${{ matrix.name }}.tar.gz -C package .
+          mkdir -p minimal full/toolchain
+          cp dist/${{ matrix.exe }} minimal/
+          cp config.example.json README.md LICENSE minimal/
+          tar -czf equicord-updater-${{ matrix.name }}.tar.gz -C minimal .
+          cp dist/${{ matrix.exe }} full/
+          cp config.example.json README.md LICENSE full/
+          npm install --prefix full/toolchain pnpm@latest
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            cp "$(command -v node)" full/toolchain/node.exe
+          else
+            cp "$(command -v node)" full/toolchain/node
+            chmod +x full/toolchain/node
+          fi
+          cp full/toolchain/node_modules/pnpm/bin/pnpm.cjs full/toolchain/pnpm.cjs
+          tar -czf equicord-updater-full-${{ matrix.name }}.tar.gz -C full .
       - uses: actions/upload-artifact@v4
         with:
           name: updater-${{ matrix.name }}
-          path: equicord-updater-${{ matrix.name }}.tar.gz
+          path: |
+            equicord-updater-${{ matrix.name }}.tar.gz
+            equicord-updater-full-${{ matrix.name }}.tar.gz
   release:
     needs: build
     runs-on: ubuntu-latest
@@ -68,4 +84,17 @@ jobs:
         with:
           path: release-assets
           merge-multiple: true
-      - run: gh release create test release-assets/*.tar.gz
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ inputs.channel }}
+          VERSION_INPUT: ${{ inputs.version }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if [ "$CHANNEL" = "nightly" ]; then
+            TAG="nightly-$RUN_NUMBER"
+            gh release create "$TAG" release-assets/*.tar.gz --title "Nightly build $RUN_NUMBER" --notes "Automated nightly build." --prerelease
+          else
+            TAG="v$(echo "$VERSION_INPUT" | sed 's/^v//')"
+            gh release create "$TAG" release-assets/*.tar.gz --title "Equicord Updater $TAG" --notes "Stable release."
+          fi

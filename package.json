@@ -1,8 +1,13 @@
 {
-  "name": "equicord",
-  "module": "index.ts",
+  "name": "equicord-updater",
+  "module": "main.ts",
   "type": "module",
   "private": true,
+  "scripts": {
+    "start": "bun run main.ts",
+    "update": "bun run main.ts --auto-update",
+    "check": "bun run main.ts --update"
+  },
   "devDependencies": {
     "@types/bun": "latest"
   },

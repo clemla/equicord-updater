@@ -23,9 +23,11 @@ It can also work with **Vencord** or another mod using the same repository and b
 ```bash
 git clone https://github.com/clemla/equicord-updater.git
 cd equicord-updater
-cp config.example.json config.json
+copy config.example.json config.json
 bun run start
 ```
+
+> On Linux/macOS, use `cp config.example.json config.json` instead of `copy`.
 
 Edit `config.json` to choose the mod repository and the plugins you want:
 

@@ -5,7 +5,11 @@
   "type": "module",
   "scripts": {
     "start": "bun run main.ts",
-    "update": "bun run main.ts --auto-update"
+    "update": "bun run main.ts --auto-update",
+    "pull": "bun run main.ts --update",
+    "inject": "bun run main.ts --inject",
+    "reset": "bun run main.ts --reset",
+    "help": "bun run main.ts --help"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",

@@ -16,8 +16,6 @@ permissions:
 jobs:
   build:
     runs-on: ${{ matrix.os }}
-    env:
-      MAMBA_ROOT_PREFIX: ${{ runner.temp }}/micromamba
     strategy:
       fail-fast: false
       matrix:
@@ -32,7 +30,9 @@ jobs:
         with:
           node-version: 22
       - uses: mamba-org/setup-micromamba@v2
+        id: setup-micromamba
         with:
+          micromamba-root-path: ${{ runner.temp }}/micromamba
           environment-name: git-bundle
           create-args: >-
             git
@@ -64,10 +64,9 @@ jobs:
       - name: Package minimal and full
         shell: bash
         run: |
+          GIT_PREFIX="${{ steps.setup-micromamba.outputs.environment-path }}"
           if [ "$RUNNER_OS" = "Windows" ]; then
-            GIT_PREFIX="$(cygpath -u "$MAMBA_ROOT_PREFIX")/envs/git-bundle"
-          else
-            GIT_PREFIX="$MAMBA_ROOT_PREFIX/envs/git-bundle"
+            GIT_PREFIX="$(cygpath -u "$GIT_PREFIX")"
           fi
           test -x "$GIT_PREFIX/bin/git" -o -f "$GIT_PREFIX/Library/bin/git.exe"
           mkdir -p minimal full/toolchain

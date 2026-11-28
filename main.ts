@@ -4,8 +4,8 @@ import { execFile, spawn } from "node:child_process"
 import { promisify } from "node:util"
 import os from "node:os"
 
-const isNodePackage = process.env.UPDATER_NODE_PACKAGE === "1"
-const rootPath = path.resolve(path.dirname(process.argv[1] || process.execPath), isNodePackage ? ".." : ".")
+const isPackaged = Boolean((process as NodeJS.Process & { pkg?: unknown }).pkg)
+const rootPath = isPackaged ? path.dirname(process.execPath) : path.dirname(path.resolve(process.argv[1] || process.cwd()))
 const configPath = path.join(rootPath, "config.json")
 const config = fs.existsSync(configPath)
 	? JSON.parse(fs.readFileSync(configPath, "utf8")) as { plugins?: string[]; repository?: string }
@@ -14,8 +14,10 @@ const plugins = config.plugins ?? []
 const equicordRepository = config.repository || "https://github.com/Equicord/Equicord"
 
 // Replaced by the manual release workflow before compiling.
-const UPDATER_VERSION = "0.0.0-dev"
-const UPDATER_CHANNEL: "release" | "nightly" = "nightly"
+declare const __UPDATER_VERSION__: string
+declare const __UPDATER_CHANNEL__: "release" | "nightly"
+const UPDATER_VERSION = typeof __UPDATER_VERSION__ === "undefined" ? "development" : __UPDATER_VERSION__
+const UPDATER_CHANNEL = typeof __UPDATER_CHANNEL__ === "undefined" ? "nightly" : __UPDATER_CHANNEL__
 const GITHUB_REPOSITORY = "clemla/equicord-updater"
 const repositoryName = equicordRepository.replace(/\/+$/, "").split(/[/:]/).pop()?.replace(/\.git$/, "")
 if (!repositoryName) throw new Error("Unable to determine the Equicord repository folder name.")
@@ -34,11 +36,11 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
 	return stdout.trim()
 }
 
-function execute(command: string, args: string[], cwd: string): Promise<{ stdout: string; stderr: string }> {
+function execute(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = process.env): Promise<{ stdout: string; stderr: string }> {
 	return new Promise((resolve, reject) => {
 		const child = spawn(command, args, {
 			cwd,
-			env: { ...process.env },
+			env: { ...env },
 			shell: process.platform === "win32",
 			windowsHide: true,
 			stdio: ["ignore", "pipe", "pipe"],
@@ -117,14 +119,25 @@ async function update(): Promise<boolean> {
 	return changed
 }
 
+async function runPnpm(args: string[]): Promise<{ stdout: string; stderr: string }> {
+	const toolchainPath = path.join(rootPath, "toolchain")
+	const bundledNode = path.join(toolchainPath, process.platform === "win32" ? "node.exe" : "node")
+	const bundledPnpm = path.join(toolchainPath, "pnpm.cjs")
+	if (fs.existsSync(bundledNode) && fs.existsSync(bundledPnpm)) {
+		const env = { ...process.env, PATH: toolchainPath + path.delimiter + (process.env.PATH ?? "") }
+		return execute(bundledNode, [bundledPnpm, ...args], equicordPath, env)
+	}
+	return execute("pnpm", args, equicordPath)
+}
+
 async function installDependencies(): Promise<void> {
 	console.log("Installing dependencies...")
-	await execute("pnpm", ["install", "--frozen-lockfile"], equicordPath)
+	await runPnpm(["install", "--frozen-lockfile"])
 }
 
 async function build(): Promise<void> {
 	console.log("Building Equicord...")
-	await execute("pnpm", ["build"], equicordPath)
+	await runPnpm(["build"])
 }
 
 async function inject(noRestart = false): Promise<void> {
@@ -134,7 +147,7 @@ async function inject(noRestart = false): Promise<void> {
 
 	await installDependencies()
 	console.log("Injecting Equicord into Discord...")
-	const { stdout, stderr } = await execute("pnpm", ["inject", "--branch", "auto"], equicordPath)
+	const { stdout, stderr } = await runPnpm(["inject", "--branch", "auto"])
 
 	if (noRestart) {
 		console.log("Discord restart skipped.")

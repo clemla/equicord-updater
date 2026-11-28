@@ -13,12 +13,6 @@ const config = fs.existsSync(configPath)
 const plugins = config.plugins ?? []
 const equicordRepository = config.repository || "https://github.com/Equicord/Equicord"
 
-// Replaced by the manual release workflow before compiling.
-declare const __UPDATER_VERSION__: string
-declare const __UPDATER_CHANNEL__: "release" | "nightly"
-const UPDATER_VERSION = typeof __UPDATER_VERSION__ === "undefined" ? "development" : __UPDATER_VERSION__
-const UPDATER_CHANNEL = typeof __UPDATER_CHANNEL__ === "undefined" ? "nightly" : __UPDATER_CHANNEL__
-const GITHUB_REPOSITORY = "clemla/equicord-updater"
 const repositoryName = equicordRepository.replace(/\/+$/, "").split(/[/:]/).pop()?.replace(/\.git$/, "")
 if (!repositoryName) throw new Error("Unable to determine the Equicord repository folder name.")
 
@@ -239,31 +233,6 @@ async function reset(noRestart = false): Promise<void> {
 	await inject(noRestart)
 }
 
-async function checkUpdaterVersion(): Promise<void> {
-	try {
-		const endpoint = UPDATER_CHANNEL === "release"
-			? `https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/latest`
-			: `https://api.github.com/repos/${GITHUB_REPOSITORY}/releases?per_page=30`
-		const response = await fetch(endpoint, {
-			headers: { Accept: "application/vnd.github+json", "User-Agent": "Equicord-Updater" },
-		})
-		if (!response.ok) throw new Error(`GitHub API returned HTTP ${response.status}`)
-		const payload = await response.json() as any
-		const latest = UPDATER_CHANNEL === "release" ? payload : payload.find((release: any) => release.prerelease)
-		if (!latest?.tag_name) {
-			console.log(`No ${UPDATER_CHANNEL} build has been published yet.`)
-			return
-		}
-		console.log(`Updater: ${UPDATER_VERSION} (${UPDATER_CHANNEL})`)
-		if (latest.tag_name !== UPDATER_VERSION) {
-			console.log(`A newer ${UPDATER_CHANNEL} build may be available: ${latest.tag_name}`)
-			console.log(latest.html_url)
-		} else console.log("Updater is up to date.")
-	} catch (error) {
-		console.warn("Could not check updater updates:", error instanceof Error ? error.message : error)
-	}
-}
-
 async function main(): Promise<void> {
 	const args = new Set(process.argv.slice(2))
 	const noRestart = args.has("--no-restart")
@@ -277,15 +246,7 @@ async function main(): Promise<void> {
 		console.log("  --inject       Inject the current build into Discord")
 		console.log("  --reset        Delete and reinstall Equicord, then inject")
 		console.log("  --no-restart   Do not launch Discord after injection")
-		console.log("  --version      Show updater version and release channel")
 		console.log("  --help         Show this help")
-		return
-	}
-
-	await checkUpdaterVersion()
-
-	if (args.has("--version") || args.has("-v")) {
-		console.log(`${UPDATER_VERSION} (${UPDATER_CHANNEL})`)
 		return
 	}
 

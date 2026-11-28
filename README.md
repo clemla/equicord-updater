@@ -1,41 +1,52 @@
 # Equicord Updater
 
-A small Bun/TypeScript CLI that keeps an Equicord source checkout and its user plugins up to date, builds Equicord when something changes, and injects it into Discord.
+A standalone CLI that keeps an Equicord source checkout and its user plugins up to date, builds Equicord when something changes, and injects it into Discord.
 
-## Requirements
+The updater is written in TypeScript, bundled with esbuild, and compiled into a native executable with a Node.js runtime. **Bun is not required.**
 
-- [Bun](https://bun.sh/) — runs the updater
-- [Git](https://git-scm.com/) — clones and updates Equicord and plugins
-- [Node.js](https://nodejs.org/) and [pnpm](https://pnpm.io/) — required by the Equicord build and injection scripts
-- Discord installed on the machine
+## Downloads
 
-Make sure `git` and `pnpm` are available in your PATH.
+Download the archive matching your operating system and CPU architecture from [GitHub Releases](https://github.com/clemla/equicord-updater/releases).
+
+Two packages are published for each platform:
+
+| Package | What it contains | What you need to install |
+| --- | --- | --- |
+| `equicord-updater-<platform>` | Updater executable only (Node.js runtime is embedded). | Git, plus the Node.js and pnpm versions required by Equicord to build it. |
+| `equicord-updater-full-<platform>` | Updater executable, Node.js 22, and pnpm. | Git only. |
+
+Both packages include `config.example.json`. Extract the archive, copy it to `config.json`, and edit it before running the updater.
+
+### Which package should I choose?
+
+- **Minimal**: recommended if you want to use the exact Node.js and pnpm versions required by the current Equicord checkout. Install those versions yourself and make sure `node` and `pnpm` are available in your PATH.
+- **Full**: convenient when you do not want to install Node.js or pnpm. It bundles Node.js 22 and pnpm, and uses them for Equicord's install/build/injection commands. Equicord may require a different toolchain in the future; if so, use the minimal package or update the bundled toolchain.
+
+Git is required in both packages to clone and update Equicord and plugins. Discord must also be installed on the machine.
 
 ## Setup
 
-Clone this repository and install its dependencies:
-
-```bash
-git clone https://github.com/clemla/equicord-updater.git
-cd equicord-updater
-bun install
-```
-
-Create your local configuration file from the example:
+1. Download and extract the package for your platform.
+2. Copy `config.example.json` to `config.json`.
+3. Edit `config.json` to choose your plugins and Equicord repository.
+4. Open a terminal in the extracted folder and run the executable.
 
 **Windows (PowerShell):**
 
 ```powershell
 Copy-Item config.example.json config.json
+.\equicord-updater.exe
 ```
 
 **Linux / macOS:**
 
 ```bash
 cp config.example.json config.json
+chmod +x ./equicord-updater
+./equicord-updater
 ```
 
-Edit `config.json` to choose the plugins and Equicord repository you want to use.
+On macOS, you may need to allow the downloaded executable in **System Settings → Privacy & Security** if Gatekeeper blocks it.
 
 ## Configuration
 
@@ -54,20 +65,32 @@ Edit `config.json` to choose the plugins and Equicord repository you want to use
 | `plugins` | Git repository URLs for user plugins. Each repository is cloned into `Equicord/src/userplugins`. |
 | `repository` | Equicord Git repository URL. Defaults to the official repository. |
 
-The local checkout folder is automatically derived from the repository URL (for example, `https://github.com/Equicord/Equicord` uses `Equicord`). You do not need to configure it. The local `config.json` is ignored by Git, so your personal plugin list and settings are not committed.
+The local checkout folder is automatically derived from the repository URL (for example, `https://github.com/Equicord/Equicord` uses `Equicord`). You do not need to configure it. Keep `config.json` beside the executable; it contains your personal settings and should not be shared publicly.
 
 ## Usage
 
-Run the automatic update:
+Running the executable without an option performs the automatic update:
 
 ```bash
-bun run start
+./equicord-updater
 ```
 
-Or explicitly:
+### CLI options
+
+| Option | Description |
+| --- | --- |
+| `--auto-update` | Check for updates, build and inject only when needed (default). |
+| `--update` | Pull Equicord and plugin updates without building or injecting. |
+| `--inject` | Inject the current build into Discord. |
+| `--reset` | **Delete and reinstall** the Equicord checkout, then build and inject. |
+| `--no-restart` | Add to `--auto-update`, `--inject`, or `--reset` to avoid launching Discord. |
+| `--version` | Show the updater version and release channel. |
+| `--help` | Show help. |
+
+For example:
 
 ```bash
-bun run main.ts --auto-update
+./equicord-updater --auto-update --no-restart
 ```
 
 The automatic workflow:
@@ -76,26 +99,43 @@ The automatic workflow:
 2. Pulls updates for existing Git repositories in `src/userplugins`.
 3. Clones configured plugins that are missing.
 4. If any repository changed, installs dependencies, builds Equicord, and injects it into Discord.
-5. Starts Discord again after injection.
+5. Starts Discord again after injection, unless `--no-restart` is set.
 
 If everything is already up to date, it exits without rebuilding or reinjecting.
 
-### CLI options
+## Release channels and updater updates
 
-| Command | Description |
-| --- | --- |
-| `bun run start` | Automatic update (default). |
-| `bun run main.ts --auto-update` | Same as the default automatic workflow. |
-| `bun run main.ts --update` | Pull Equicord and plugin updates without building or injecting. |
-| `bun run main.ts --inject` | Install dependencies and inject the current build. |
-| `bun run main.ts --reset` | **Delete and reinstall** the Equicord checkout, then build and inject. |
-| `bun run main.ts --no-restart` | Add to `--auto-update`, `--inject`, or `--reset` to avoid launching Discord. |
-| `bun run main.ts --help` | Show help. |
+Every compiled executable contains its own version and channel:
 
-You can also use the package shortcuts:
+- **Release** builds check the latest stable GitHub release.
+- **Nightly** builds check the latest prerelease.
 
-- `bun run update` — automatic update, build, and injection.
-- `bun run check` — pull/check repositories only.
+At startup, the updater checks whether a newer build exists in its own channel and prints a link to it. This check is informational: the updater does not replace its own executable automatically.
+
+Nightly builds are prereleases and may be unstable. Stable releases use version tags such as `v1.2.0`.
+
+## Building from source
+
+You only need Node.js and npm to build the updater itself. Bun is not used.
+
+```bash
+npm install
+npm run build
+```
+
+To package a local executable for the current machine, install the dependencies and use the `package` script. The official multi-platform archives are built by GitHub Actions.
+
+## Publishing a release (maintainers)
+
+Releases are **not** created on every commit. To publish one:
+
+1. Open the repository's **Actions** tab.
+2. Select **Build and release**.
+3. Click **Run workflow**.
+4. Choose `release` for a stable release and enter a version (for example `1.2.0`), or choose `nightly`.
+5. Run the workflow. It builds Windows, Linux, and macOS executables and publishes both package variants.
+
+The workflow is manual-only (`workflow_dispatch`); ordinary commits do not trigger a release build.
 
 ## Notes
 

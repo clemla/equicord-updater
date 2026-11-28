@@ -1,70 +1,86 @@
 # Equicord Updater
 
-A CLI that updates an Equicord checkout and its user plugins, then builds and injects it into Discord. It can also be used with Vencord or another mod that follows the same repository/build structure.
+<p align="center">
+  <img src="https://img.shields.io/badge/Equicord-Updater-7c3aed?style=for-the-badge" alt="Equicord Updater">
+  <img src="https://img.shields.io/badge/Runtime-Bun-f9f1e1?style=for-the-badge&logo=bun&logoColor=000000" alt="Bun">
+  <img src="https://img.shields.io/badge/Language-TypeScript-3178c6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge" alt="MIT License">
+</p>
 
-## Downloads
+A small CLI to update Equicord and its user plugins, then build and inject the changes into Discord.
 
-Get the archive for your OS and architecture from [GitHub Releases](https://github.com/clemla/equicord-updater/releases).
+It can also work with **Vencord** or another mod using the same repository and build structure.
 
-| Package | Includes | Additional requirements |
-| --- | --- | --- |
-| Minimal | Updater + Git | Node.js and pnpm |
-| Full | Updater + Git + Node.js 22 + pnpm | None |
+## ✨ Requirements
 
-Both packages include Git. Discord must be installed. **Building from source still requires Git, Node.js and npm.**
+- [Bun](https://bun.sh/) to run the updater.
+- [Git](https://git-scm.com/) to clone and update repositories.
+- [pnpm](https://pnpm.io/) to install, build and inject the mod.
+- Discord installed on your computer.
 
-Extract the archive, copy `config.example.json` to `config.json`, edit it, then run the executable. Keep `config.json` beside it.
+## 🚀 Getting started
 
-## Configuration
+```bash
+git clone https://github.com/clemla/equicord-updater.git
+cd equicord-updater
+cp config.example.json config.json
+bun run main.ts
+```
+
+Edit `config.json` to choose the mod repository and the plugins you want:
 
 ```json
 {
+  "repository": "https://github.com/Equicord/Equicord",
   "plugins": [
     "https://github.com/D3SOX/vc-notifyUserChanges",
     "https://github.com/clemla/platformSpoofer"
-  ],
-  "repository": "https://github.com/Equicord/Equicord"
+  ]
 }
 ```
 
-- `plugins`: Git URLs of user plugins.
-- `repository`: mod source repository (defaults to Equicord).
+- `repository`: Git URL of the mod source (defaults to Equicord).
+- `plugins`: Git URLs of user plugins to install or update.
 
-## Usage
+## ⚙️ Commands
 
-Run without arguments for the automatic update:
-
-```bash
-./equicord-updater
-```
-
-| Option | Action |
+| Command | Description |
 | --- | --- |
-| `--auto-update` | Update, build and inject when changes are found (default). |
-| `--update` | Pull source and plugin updates only. |
-| `--inject` | Inject the current build. |
-| `--reset` | Delete and reinstall the source checkout. |
-| `--no-restart` | Do not relaunch Discord after injection. |
-| `--version` | Show updater version/channel. |
+| `bun run main.ts` | Check for updates; build and inject only if something changed. |
+| `bun run main.ts --auto-update` | Same as above. |
+| `bun run main.ts --update` | Pull source and plugin updates without building or injecting. |
+| `bun run main.ts --inject` | Build dependencies and inject the current checkout. |
+| `bun run main.ts --reset` | Delete and reinstall the source checkout, then build and inject. |
+| `--no-restart` | Add to a command to skip relaunching Discord. |
 | `--help` | Show help. |
 
-The updater checks its own release channel at startup and prints a link if a newer build exists. It does not update itself automatically.
+## 🕒 Automate updates on Windows
 
-## Build from source
+You can run the updater silently every time you sign in to Windows.
 
-Requires Git, Node.js and npm:
+1. Change the path below to where you cloned this repository.
+2. Save it as `equicord-updater.vbs`.
+3. Press `Win + R`, enter `shell:startup`, then put the VBS file in the folder that opens.
 
-```bash
-npm install
-npm run build
+```vbscript
+Set oShell = CreateObject("WScript.Shell")
+oShell.Run "bun ""E:\Bureau\Applis\Equicord\main.ts"" --auto-update", 0, False
 ```
 
-## Releases
+The `0` hides the console window. The updater runs in the background after Windows startup.
 
-Releases are manual: use **Actions → Build and release → Run workflow**, then choose `release` or `nightly`. No release is built on ordinary commits.
+### Other schedulers
 
-## Notes
+- **Windows Task Scheduler**: create a task triggered at logon or on a schedule, and run `bun.exe` with arguments `"E:\Bureau\Applis\Equicord\main.ts" --auto-update`.
+- **Linux / macOS cron**: add a scheduled command, for example:
 
-- Updates use `git pull --ff-only`; divergent local changes stop the update.
-- `--reset` deletes the configured checkout.
-- The full package bundles Node.js 22; use Minimal if the mod requires a different Node.js/pnpm version.
+```cron
+0 */6 * * * /path/to/bun run /path/to/equicord-updater/main.ts --auto-update
+```
+
+## ⚠️ Notes
+
+- Keep `config.json` beside `main.ts`.
+- Updates use `git pull --ff-only`; local divergent changes will stop the update.
+- `--reset` permanently deletes the configured source checkout before cloning it again.
+- The updater needs access to the internet and the relevant Git repositories.

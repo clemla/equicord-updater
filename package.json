@@ -6,5 +6,9 @@
   "scripts": {
     "start": "bun run main.ts",
     "update": "bun run main.ts --auto-update"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.0"
   }
 }

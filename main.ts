@@ -1,4 +1,4 @@
-import { plugins, folder_name, repository } from "./config.json"
+import { plugins, repository } from "./config.json"
 import path from "node:path"
 import fs from "node:fs"
 import { execFile, spawn } from "node:child_process"
@@ -6,9 +6,12 @@ import { promisify } from "node:util"
 import os from "node:os"
 
 const rootPath = __dirname
-const equicordPath = path.resolve(rootPath, folder_name || "Equicord")
-const pluginPath = path.join(equicordPath, "src", "userplugins")
 const equicordRepository = repository || "https://github.com/Equicord/Equicord"
+const repositoryName = equicordRepository.replace(/\\/+$/, "").split(/[/:]/).pop()?.replace(/\\.git$/, "")
+if (!repositoryName) throw new Error("Unable to determine the Equicord repository folder name.")
+
+const equicordPath = path.resolve(rootPath, repositoryName)
+const pluginPath = path.join(equicordPath, "src", "userplugins")
 
 const run = promisify(execFile)
 

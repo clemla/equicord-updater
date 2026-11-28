@@ -1,17 +1,1 @@
-{
-  "name": "equicord-updater",
-  "module": "main.ts",
-  "type": "module",
-  "private": true,
-  "scripts": {
-    "start": "bun run main.ts",
-    "update": "bun run main.ts --auto-update",
-    "check": "bun run main.ts --update"
-  },
-  "devDependencies": {
-    "@types/bun": "latest"
-  },
-  "peerDependencies": {
-    "typescript": "^5"
-  }
-}
+{"name":"equicord-updater","version":"1.0.0","private":false,"type":"module","scripts":{"build":"esbuild main.ts --bundle --platform=node --format=cjs --target=node22 --outfile=dist/main.cjs","package":"npm run build && pkg dist/main.cjs --targets node22-win-x64,node22-linux-x64,node22-macos-x64,node22-macos-arm64"},"devDependencies":{"@types/node":"^22.15.0","@yao-pkg/pkg":"^6.6.0","esbuild":"^0.25.0","typescript":"^5.8.0"}}

@@ -15,7 +15,9 @@ permissions:
   contents: write
 jobs:
   build:
-    runs-on: \${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    env:
+      MAMBA_ROOT_PREFIX: ${{ runner.temp }}/micromamba
     strategy:
       fail-fast: false
       matrix:
@@ -40,8 +42,8 @@ jobs:
       - name: Set build metadata
         shell: bash
         env:
-          CHANNEL: \${{ inputs.channel }}
-          VERSION_INPUT: \${{ inputs.version }}
+          CHANNEL: ${{ inputs.channel }}
+          VERSION_INPUT: ${{ inputs.version }}
         run: |
           if [ "$CHANNEL" = "nightly" ]; then
             VERSION="nightly-$GITHUB_RUN_NUMBER"
@@ -54,40 +56,44 @@ jobs:
       - name: Compile executable
         shell: bash
         env:
-          CHANNEL: \${{ inputs.channel }}
+          CHANNEL: ${{ inputs.channel }}
         run: |
           mkdir -p dist
           npx esbuild main.ts --bundle --platform=node --format=cjs --target=node22 --outfile=dist/main.cjs --define:__UPDATER_VERSION__='"$UPDATER_VERSION"' --define:__UPDATER_CHANNEL__='"$CHANNEL"'
-          npx pkg dist/main.cjs --targets \${{ matrix.target }} --output dist/\${{ matrix.exe }}
+          npx pkg dist/main.cjs --targets ${{ matrix.target }} --output dist/${{ matrix.exe }}
       - name: Package minimal and full
         shell: bash
-        env:
-          GIT_PREFIX: \${{ env.MAMBA_ROOT_PREFIX }}/envs/git-bundle
         run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            GIT_PREFIX="$(cygpath -u "$MAMBA_ROOT_PREFIX")/envs/git-bundle"
+          else
+            GIT_PREFIX="$MAMBA_ROOT_PREFIX/envs/git-bundle"
+          fi
+          test -x "$GIT_PREFIX/bin/git" -o -f "$GIT_PREFIX/Library/bin/git.exe"
           mkdir -p minimal full/toolchain
           cp -R "$GIT_PREFIX" minimal/git
-          cp dist/\${{ matrix.exe }} minimal/
+          cp dist/${{ matrix.exe }} minimal/
           cp config.example.json README.md LICENSE minimal/
-          tar -czf equicord-updater-\${{ matrix.name }}.tar.gz -C minimal .
+          tar -czf equicord-updater-${{ matrix.name }}.tar.gz -C minimal .
 
           cp -R "$GIT_PREFIX" full/git
-          cp dist/\${{ matrix.exe }} full/
+          cp dist/${{ matrix.exe }} full/
           cp config.example.json README.md LICENSE full/
           npm install --prefix full/toolchain pnpm@latest
-          if [ "\${{ runner.os }}" = "Windows" ]; then
+          if [ "${{ runner.os }}" = "Windows" ]; then
             cp "$(command -v node)" full/toolchain/node.exe
           else
             cp "$(command -v node)" full/toolchain/node
             chmod +x full/toolchain/node
           fi
           cp full/toolchain/node_modules/pnpm/bin/pnpm.cjs full/toolchain/pnpm.cjs
-          tar -czf equicord-updater-full-\${{ matrix.name }}.tar.gz -C full .
+          tar -czf equicord-updater-full-${{ matrix.name }}.tar.gz -C full .
       - uses: actions/upload-artifact@v4
         with:
-          name: updater-\${{ matrix.name }}
+          name: updater-${{ matrix.name }}
           path: |
-            equicord-updater-\${{ matrix.name }}.tar.gz
-            equicord-updater-full-\${{ matrix.name }}.tar.gz
+            equicord-updater-${{ matrix.name }}.tar.gz
+            equicord-updater-full-${{ matrix.name }}.tar.gz
   release:
     needs: build
     runs-on: ubuntu-latest
@@ -98,10 +104,10 @@ jobs:
           merge-multiple: true
       - name: Publish GitHub release
         env:
-          GH_TOKEN: \${{ github.token }}
-          CHANNEL: \${{ inputs.channel }}
-          VERSION_INPUT: \${{ inputs.version }}
-          RUN_NUMBER: \${{ github.run_number }}
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ inputs.channel }}
+          VERSION_INPUT: ${{ inputs.version }}
+          RUN_NUMBER: ${{ github.run_number }}
         run: |
           if [ "$CHANNEL" = "nightly" ]; then
             TAG="nightly-$RUN_NUMBER"

@@ -45,7 +45,6 @@ Edit `config.json` to choose the plugins and Equicord repository you want to use
     "https://github.com/D3SOX/vc-notifyUserChanges",
     "https://github.com/clemla/platformSpoofer"
   ],
-  "folder_name": "Equicord",
   "repository": "https://github.com/Equicord/Equicord"
 }
 ```
@@ -53,10 +52,9 @@ Edit `config.json` to choose the plugins and Equicord repository you want to use
 | Property | Description |
 | --- | --- |
 | `plugins` | Git repository URLs for user plugins. Each repository is cloned into `Equicord/src/userplugins`. |
-| `folder_name` | Local folder used for the Equicord checkout. Defaults to `Equicord`. |
 | `repository` | Equicord Git repository URL. Defaults to the official repository. |
 
-The local `config.json` is ignored by Git, so your personal plugin list and settings are not committed.
+The local checkout folder is automatically derived from the repository URL (for example, `https://github.com/Equicord/Equicord` uses `Equicord`). You do not need to configure it. The local `config.json` is ignored by Git, so your personal plugin list and settings are not committed.
 
 ## Usage
 

@@ -4,8 +4,7 @@ import { execFile, spawn } from "node:child_process"
 import { promisify } from "node:util"
 import os from "node:os"
 
-const isPackaged = Boolean((process as NodeJS.Process & { pkg?: unknown }).pkg)
-const rootPath = isPackaged ? path.dirname(process.execPath) : path.dirname(path.resolve(process.argv[1] || process.cwd()))
+const rootPath = path.dirname(path.resolve(process.argv[1] || process.cwd()))
 const configPath = path.join(rootPath, "config.json")
 const config = fs.existsSync(configPath)
 	? JSON.parse(fs.readFileSync(configPath, "utf8")) as { plugins?: string[]; repository?: string }
@@ -21,36 +20,12 @@ const pluginPath = path.join(equicordPath, "src", "userplugins")
 
 const run = promisify(execFile)
 
-function gitEnvironment(): { command: string; env: NodeJS.ProcessEnv } {
-	const bundledGit = path.join(rootPath, "git")
-	const executableCandidates = process.platform === "win32"
-		? [path.join(bundledGit, "Library", "bin", "git.exe"), path.join(bundledGit, "bin", "git.exe")]
-		: [path.join(bundledGit, "bin", "git")]
-	const executable = executableCandidates.find((candidate) => fs.existsSync(candidate))
-	const bundledPaths = process.platform === "win32"
-		? [
-			path.join(bundledGit, "Library", "bin"),
-			path.join(bundledGit, "Library", "usr", "bin"),
-			path.join(bundledGit, "Scripts"),
-			bundledGit,
-		]
-		: [path.join(bundledGit, "bin"), path.join(bundledGit, "lib")]
-
-	return {
-		command: executable || "git",
-		env: {
-			...process.env,
-			PATH: [...bundledPaths, process.env.PATH ?? ""].filter(Boolean).join(path.delimiter),
-			LD_LIBRARY_PATH: [path.join(bundledGit, "lib"), process.env.LD_LIBRARY_PATH ?? ""].filter(Boolean).join(path.delimiter),
-			DYLD_LIBRARY_PATH: [path.join(bundledGit, "lib"), process.env.DYLD_LIBRARY_PATH ?? ""].filter(Boolean).join(path.delimiter),
-			GIT_TERMINAL_PROMPT: "0",
-		},
-	}
-}
-
 async function git(cwd: string, ...args: string[]): Promise<string> {
-	const { command, env } = gitEnvironment()
-	const { stdout } = await run(command, args, { cwd, env, windowsHide: true })
+	const { stdout } = await run("git", args, {
+		cwd,
+		env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+		windowsHide: true,
+	})
 	return stdout.trim()
 }
 
@@ -138,14 +113,6 @@ async function update(): Promise<boolean> {
 }
 
 async function runPnpm(args: string[]): Promise<{ stdout: string; stderr: string }> {
-	const toolchainPath = path.join(rootPath, "toolchain")
-	const bundledNode = path.join(toolchainPath, process.platform === "win32" ? "node.exe" : "node")
-	const bundledPnpm = path.join(toolchainPath, "pnpm.cjs")
-	if (fs.existsSync(bundledNode) && fs.existsSync(bundledPnpm)) {
-		const { env: gitEnv } = gitEnvironment()
-		const env = { ...gitEnv, PATH: toolchainPath + path.delimiter + (gitEnv.PATH ?? "") }
-		return execute(bundledNode, [bundledPnpm, ...args], equicordPath, env)
-	}
 	return execute("pnpm", args, equicordPath)
 }
 

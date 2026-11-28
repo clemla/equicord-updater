@@ -1,6 +1,5 @@
 {
   "plugins": [
-    "https://github.com/D3SOX/vc-notifyUserChanges",
     "https://github.com/clemla/platformSpoofer"
   ],
   "repository": "https://github.com/Equicord/Equicord"

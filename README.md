@@ -24,7 +24,7 @@ It can also work with **Vencord** or another mod using the same repository and b
 git clone https://github.com/clemla/equicord-updater.git
 cd equicord-updater
 cp config.example.json config.json
-bun run main.ts
+bun run start
 ```
 
 Edit `config.json` to choose the mod repository and the plugins you want:
@@ -74,12 +74,12 @@ The `0` hides the console window. The updater runs in the background after Windo
 - **Linux / macOS cron**: add a scheduled command, for example:
 
 ```cron
-0 */6 * * * /path/to/bun run /path/to/equicord-updater/main.ts --auto-update
+0 */6 * * * cd /path/to/equicord-updater && /path/to/bun run update
 ```
 
 ## ⚠️ Notes
 
-- Keep `config.json` beside `main.ts`.
+- Keep `config.json` in the updater project folder, alongside `package.json`.
 - Updates use `git pull --ff-only`; local divergent changes will stop the update.
-- `--reset` permanently deletes the configured source checkout before cloning it again.
+- `bun run reset` permanently deletes the configured source checkout before cloning it again.
 - The updater needs access to the internet and the relevant Git repositories.

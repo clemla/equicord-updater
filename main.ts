@@ -145,11 +145,19 @@ async function inject(noRestart = false): Promise<void> {
 
 	switch (os.platform()) {
 		case "win32": {
-			const output = `${stdout}\n${stderr}`
-			const installPath = output.match(/(?:Patching\s*)([\w:\\\/.-]+)/i)?.[1]
-			const discordPath = installPath || process.env.LOCALAPPDATA
-			if (!discordPath) throw new Error("Could not locate the Discord installation.")
-			command = path.join(discordPath, "Update.exe")
+			const localAppData = process.env.LOCALAPPDATA
+			if (!localAppData) throw new Error("Could not locate the Windows Local AppData folder.")
+
+			const candidates = ["Discord", "DiscordPTB", "DiscordCanary"]
+			const updatePath = candidates
+				.map((folder) => path.join(localAppData, folder, "Update.exe"))
+				.find((candidate) => fs.existsSync(candidate))
+
+			if (!updatePath) {
+				throw new Error("Could not find Discord's Update.exe in Local AppData. Make sure Discord is installed.")
+			}
+
+			command = updatePath
 			args = ["--processStart", "Discord.exe"]
 			break
 		}

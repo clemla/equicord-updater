@@ -47,6 +47,8 @@ function gitEnvironment(): { command: string; env: NodeJS.ProcessEnv } {
 		env: {
 			...process.env,
 			PATH: [...bundledPaths, process.env.PATH ?? ""].filter(Boolean).join(path.delimiter),
+			LD_LIBRARY_PATH: [path.join(bundledGit, "lib"), process.env.LD_LIBRARY_PATH ?? ""].filter(Boolean).join(path.delimiter),
+			DYLD_LIBRARY_PATH: [path.join(bundledGit, "lib"), process.env.DYLD_LIBRARY_PATH ?? ""].filter(Boolean).join(path.delimiter),
 			GIT_TERMINAL_PROMPT: "0",
 		},
 	}

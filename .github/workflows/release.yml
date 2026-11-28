@@ -1,0 +1,71 @@
+name: Build and release
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Release channel
+        required: true
+        type: choice
+        options:
+          - release
+          - nightly
+      version:
+        description: Stable version, for example 1.2.0
+        required: false
+        type: string
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - name: windows-x64
+            os: windows-latest
+            target: node22-win-x64
+            exe: equicord-updater.exe
+          - name: linux-x64
+            os: ubuntu-latest
+            target: node22-linux-x64
+            exe: equicord-updater
+          - name: macos-x64
+            os: macos-13
+            target: node22-macos-x64
+            exe: equicord-updater
+          - name: macos-arm64
+            os: macos-latest
+            target: node22-macos-arm64
+            exe: equicord-updater
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - name: Build executable
+        shell: bash
+        run: |
+          mkdir -p dist
+          npx esbuild main.ts --bundle --platform=node --format=cjs --target=node22 --outfile=dist/main.cjs
+          npx pkg dist/main.cjs --targets ${{ matrix.target }} --output dist/${{ matrix.exe }}
+      - name: Package minimal
+        shell: bash
+        run: |
+          mkdir -p package
+          cp dist/${{ matrix.exe }} package/
+          cp config.example.json README.md LICENSE package/
+          tar -czf equicord-updater-${{ matrix.name }}.tar.gz -C package .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: updater-${{ matrix.name }}
+          path: equicord-updater-${{ matrix.name }}.tar.gz
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+      - run: gh release create test release-assets/*.tar.gz

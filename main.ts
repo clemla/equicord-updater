@@ -27,12 +27,34 @@ const pluginPath = path.join(equicordPath, "src", "userplugins")
 
 const run = promisify(execFile)
 
+function gitEnvironment(): { command: string; env: NodeJS.ProcessEnv } {
+	const bundledGit = path.join(rootPath, "git")
+	const executableCandidates = process.platform === "win32"
+		? [path.join(bundledGit, "Library", "bin", "git.exe"), path.join(bundledGit, "bin", "git.exe")]
+		: [path.join(bundledGit, "bin", "git")]
+	const executable = executableCandidates.find((candidate) => fs.existsSync(candidate))
+	const bundledPaths = process.platform === "win32"
+		? [
+			path.join(bundledGit, "Library", "bin"),
+			path.join(bundledGit, "Library", "usr", "bin"),
+			path.join(bundledGit, "Scripts"),
+			bundledGit,
+		]
+		: [path.join(bundledGit, "bin"), path.join(bundledGit, "lib")]
+
+	return {
+		command: executable || "git",
+		env: {
+			...process.env,
+			PATH: [...bundledPaths, process.env.PATH ?? ""].filter(Boolean).join(path.delimiter),
+			GIT_TERMINAL_PROMPT: "0",
+		},
+	}
+}
+
 async function git(cwd: string, ...args: string[]): Promise<string> {
-	const { stdout } = await run("git", args, {
-		cwd,
-		env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
-		windowsHide: true,
-	})
+	const { command, env } = gitEnvironment()
+	const { stdout } = await run(command, args, { cwd, env, windowsHide: true })
 	return stdout.trim()
 }
 

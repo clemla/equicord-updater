@@ -5,24 +5,19 @@ import { execFile, spawn } from "node:child_process"
 import { promisify } from "node:util"
 import os from "node:os"
 
-const equicordPath = path.resolve(__dirname, folder_name || "Equicord")
-const pluginPath = path.resolve(equicordPath, "src", "userplugins")
-
-// -----------------
-// Utils
-// -----------------
+const rootPath = __dirname
+const equicordPath = path.resolve(rootPath, folder_name || "Equicord")
+const pluginPath = path.join(equicordPath, "src", "userplugins")
+const equicordRepository = repository || "https://github.com/Equicord/Equicord"
 
 const run = promisify(execFile)
+
 async function git(cwd: string, ...args: string[]): Promise<string> {
 	const { stdout } = await run("git", args, {
 		cwd,
-		env: {
-			...process.env,
-			GIT_TERMINAL_PROMPT: "0",
-		},
+		env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
 		windowsHide: true,
 	})
-
 	return stdout.trim()
 }
 
@@ -38,140 +33,192 @@ function execute(command: string, args: string[], cwd: string): Promise<{ stdout
 
 		let stdout = ""
 		let stderr = ""
-
 		child.stdout.setEncoding("utf8")
 		child.stderr.setEncoding("utf8")
-
 		child.stdout.on("data", (data: string) => (stdout += data))
 		child.stderr.on("data", (data: string) => (stderr += data))
-
 		child.on("error", reject)
 		child.on("close", (code) => {
-			if (code === 0) {
-				resolve({ stdout: stdout.trim(), stderr: stderr.trim() })
-			} else {
-				const error = new Error(`${command} exited with code ${code}`) as Error & {
-					stdout: string
-					stderr: string
-				}
+			if (code === 0) return resolve({ stdout: stdout.trim(), stderr: stderr.trim() })
 
-				error.stdout = stdout.trim()
-				error.stderr = stderr.trim()
-
-				reject(error)
+			const error = new Error(`${command} exited with code ${code}`) as Error & {
+				stdout: string
+				stderr: string
 			}
+			error.stdout = stdout.trim()
+			error.stderr = stderr.trim()
+			reject(error)
 		})
 	})
 }
 
-// -----------------
-// Core
-// -----------------
+async function pullRepository(repositoryPath: string): Promise<boolean> {
+	const before = await git(repositoryPath, "rev-parse", "HEAD")
+	console.log(`Checking ${path.basename(repositoryPath)}...`)
+	await git(repositoryPath, "pull", "--ff-only")
+	const after = await git(repositoryPath, "rev-parse", "HEAD")
+	return before !== after
+}
 
-async function update(): Promise<void> {
-	if (!fs.existsSync(equicordPath)) return await reset()
+async function cloneEquicord(): Promise<void> {
+	console.log("Cloning Equicord...")
+	fs.mkdirSync(path.dirname(equicordPath), { recursive: true })
+	await git(path.dirname(equicordPath), "clone", equicordRepository, path.basename(equicordPath))
+}
 
-	console.log("Pulling Equicord updates")
-	await git(equicordPath, "pull")
+async function update(): Promise<boolean> {
+	let changed = false
+
+	if (!fs.existsSync(equicordPath)) {
+		await cloneEquicord()
+		changed = true
+	} else {
+		console.log("Checking Equicord updates...")
+		changed = await pullRepository(equicordPath)
+	}
 
 	fs.mkdirSync(pluginPath, { recursive: true })
+	console.log("Checking plugins...")
 
-	console.log("Updating plugins")
-	// Update all existing Git repositories
-	const existingPlugins = fs
-		.readdirSync(pluginPath, { withFileTypes: true })
+	const existingPlugins = fs.readdirSync(pluginPath, { withFileTypes: true })
 		.filter((entry) => entry.isDirectory())
 		.map((entry) => path.join(pluginPath, entry.name))
 		.filter((plugin) => fs.existsSync(path.join(plugin, ".git")))
 
-	await Promise.all(existingPlugins.map((plugin) => git(plugin, "pull")))
-
-	// Clone missing plugins
-	await Promise.all(
-		plugins.map(async (plugin) => {
-			const name = plugin
-				.split("/")
-				.pop()!
-				.replace(/\.git$/, "")
-			const destination = path.join(pluginPath, name)
-
-			if (!fs.existsSync(destination)) {
-				await git(pluginPath, "clone", plugin)
-			}
-		}),
-	)
-}
-
-async function inject(noRestart = false) {
-	if (!fs.existsSync(equicordPath)) await reset()
-
-	console.log("Installing dependenties")
-	await execute("pnpm", ["install", "--frozen-lockfile"], equicordPath)
-
-	console.log("Injecting")
-	const { stdout, stderr } = await execute("pnpm", ["inject", "--branch", "auto"], equicordPath)
-	if (!noRestart) {
-		let command: string
-		let args: string[] = []
-
-		switch (os.platform()) {
-			case "win32":
-				command = path.join(stderr.match(/(?:Patching\s*)([\w:\\]+)./)?.[1] ?? "%LOCALAPPDATA%\\Discord", "Update.exe")
-				args = ["--processStart", "Discord.exe"]
-				break
-
-			case "darwin":
-				command = "open"
-				args = ["-a", "Discord"]
-				break
-
-			case "linux":
-				command = "discord"
-				break
-
-			default:
-				throw new Error(`Couldn't restart discord`)
-		}
-
-		console.log("Starting Discord")
-		const child = spawn(command, args, {
-			detached: true,
-			stdio: "ignore",
-		})
-
-		child.unref()
+	for (const plugin of existingPlugins) {
+		if (await pullRepository(plugin)) changed = true
 	}
+
+	for (const url of plugins ?? []) {
+		const name = url.split("/").pop()?.replace(/\.git$/, "")
+		if (!name) continue
+
+		const destination = path.join(pluginPath, name)
+		if (fs.existsSync(destination)) continue
+
+		console.log(`Cloning plugin ${name}...`)
+		await git(pluginPath, "clone", url, name)
+		changed = true
+	}
+
+	return changed
 }
 
-async function reset(): Promise<void> {
-	console.log("Deleting old install")
+async function installDependencies(): Promise<void> {
+	console.log("Installing dependencies...")
+	await execute("pnpm", ["install", "--frozen-lockfile"], equicordPath)
+}
+
+async function build(): Promise<void> {
+	console.log("Building Equicord...")
+	await execute("pnpm", ["build"], equicordPath)
+}
+
+async function inject(noRestart = false): Promise<void> {
+	if (!fs.existsSync(equicordPath)) {
+		throw new Error("Equicord is not installed. Run with --reset or --auto-update first.")
+	}
+
+	await installDependencies()
+	console.log("Injecting Equicord into Discord...")
+	const { stdout, stderr } = await execute("pnpm", ["inject", "--branch", "auto"], equicordPath)
+
+	if (noRestart) {
+		console.log("Discord restart skipped.")
+		return
+	}
+
+	let command: string
+	let args: string[] = []
+
+	switch (os.platform()) {
+		case "win32": {
+			const output = `${stdout}\n${stderr}`
+			const installPath = output.match(/(?:Patching\s*)([\w:\\\/.-]+)/i)?.[1]
+			const discordPath = installPath || process.env.LOCALAPPDATA
+			if (!discordPath) throw new Error("Could not locate the Discord installation.")
+			command = path.join(discordPath, "Update.exe")
+			args = ["--processStart", "Discord.exe"]
+			break
+		}
+		case "darwin":
+			command = "open"
+			args = ["-a", "Discord"]
+			break
+		case "linux":
+			command = "discord"
+			break
+		default:
+			throw new Error("Unsupported operating system.")
+	}
+
+	console.log("Starting Discord...")
+	const child = spawn(command, args, { detached: true, stdio: "ignore", windowsHide: true })
+	child.unref()
+}
+
+async function autoUpdate(noRestart = false): Promise<void> {
+	const changed = await update()
+
+	if (!changed) {
+		console.log("Everything is already up to date. Nothing to do.")
+		return
+	}
+
+	await installDependencies()
+	await build()
+	await inject(noRestart)
+	console.log("Equicord and plugins successfully updated.")
+}
+
+async function reset(noRestart = false): Promise<void> {
+	console.log("Removing the existing Equicord installation...")
 	fs.rmSync(equicordPath, { recursive: true, force: true })
 
-	console.log("Cloning the repository")
-	await git(path.resolve(equicordPath, ".."), "clone", repository || "https://github.com/Equicord/Equicord")
+	await cloneEquicord()
+	fs.mkdirSync(pluginPath, { recursive: true })
 
-	console.log("Installing dependenties")
-	await execute("pnpm", ["install", "--frozen-lockfile"], equicordPath)
-	await update()
-	console.log("Building from source")
-	await execute("pnpm", ["build"], equicordPath)
-	await inject()
+	for (const url of plugins ?? []) {
+		const name = url.split("/").pop()?.replace(/\.git$/, "")
+		if (name) await git(pluginPath, "clone", url, name)
+	}
+
+	await installDependencies()
+	await build()
+	await inject(noRestart)
 }
 
-// -----------------
-// CLI
-// -----------------
+async function main(): Promise<void> {
+	const args = new Set(process.argv.slice(2))
+	const noRestart = args.has("--no-restart")
 
-if (process.argv.includes("--help")) {
-	console.warn("Must have pnpm installed !")
-	console.log("Options:")
-	console.log("  --help     Show this help message")
-	console.log("  --reset    Reset the Equicord installation")
-	console.log("  --update   Update the Equicord installation")
-	console.log("  --inject   Inject the plugins into Discord")
-	console.log("  --no-restart Do not restart Discord after injection")
-} else {
-	if (process.argv.includes("--reset")) await reset()
-	if (process.argv.includes("--update")) await update()
-	if (process.argv.includes("--inject")) await inject(process.argv.includes("--no-restart"))
+	if (args.has("--help") || args.has("-h")) {
+		console.log("Equicord Updater")
+		console.log("\nUsage: bun run main.ts [option]")
+		console.log("\nOptions:")
+		console.log("  --auto-update  Check for updates, build and inject only when needed (default)")
+		console.log("  --update       Pull Equicord and plugin updates without building or injecting")
+		console.log("  --inject       Inject the current build into Discord")
+		console.log("  --reset        Delete and reinstall Equicord, then inject")
+		console.log("  --no-restart   Do not launch Discord after injection")
+		console.log("  --help         Show this help")
+		return
+	}
+
+	if (args.has("--reset")) return await reset(noRestart)
+	if (args.has("--inject")) return await inject(noRestart)
+	if (args.has("--update")) {
+		const changed = await update()
+		console.log(changed ? "Updates downloaded." : "Everything is already up to date.")
+		return
+	}
+
+	// Running without an option also performs the automatic update.
+	await autoUpdate(noRestart)
 }
+
+main().catch((error: unknown) => {
+	console.error("\nUpdater failed:")
+	console.error(error instanceof Error ? error.message : error)
+	process.exitCode = 1
+})

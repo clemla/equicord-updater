@@ -148,7 +148,8 @@ async function runPnpm(args: string[]): Promise<{ stdout: string; stderr: string
 	const bundledNode = path.join(toolchainPath, process.platform === "win32" ? "node.exe" : "node")
 	const bundledPnpm = path.join(toolchainPath, "pnpm.cjs")
 	if (fs.existsSync(bundledNode) && fs.existsSync(bundledPnpm)) {
-		const env = { ...process.env, PATH: toolchainPath + path.delimiter + (process.env.PATH ?? "") }
+		const { env: gitEnv } = gitEnvironment()
+		const env = { ...gitEnv, PATH: toolchainPath + path.delimiter + (gitEnv.PATH ?? "") }
 		return execute(bundledNode, [bundledPnpm, ...args], equicordPath, env)
 	}
 	return execute("pnpm", args, equicordPath)

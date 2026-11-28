@@ -7,7 +7,7 @@ import os from "node:os"
 
 const rootPath = __dirname
 const equicordRepository = repository || "https://github.com/Equicord/Equicord"
-const repositoryName = equicordRepository.replace(/\\/+$/, "").split(/[/:]/).pop()?.replace(/\\.git$/, "")
+const repositoryName = equicordRepository.replace(/\/+$/, "").split(/[/:]/).pop()?.replace(/\.git$/, "")
 if (!repositoryName) throw new Error("Unable to determine the Equicord repository folder name.")
 
 const equicordPath = path.resolve(rootPath, repositoryName)

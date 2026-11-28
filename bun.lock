@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "equicord",
+      "name": "equicord-updater",
       "devDependencies": {
         "@types/bun": "latest",
       },

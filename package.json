@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "bun run main.ts",
+    "start": "bun run main.ts --auto-update --start",
     "update": "bun run main.ts --auto-update",
     "pull": "bun run main.ts --update",
     "inject": "bun run main.ts --inject",

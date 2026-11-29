@@ -68,6 +68,30 @@ async function pullRepository(repositoryPath: string): Promise<boolean> {
 	return before !== after
 }
 
+async function ensureUpdaterIsCurrent(args: string[]): Promise<void> {
+	if (!fs.existsSync(path.join(rootPath, ".git"))) return
+
+	console.log("Checking updater updates...")
+	const changed = await pullRepository(rootPath)
+	if (!changed) return
+
+	console.log("Updater updated. Restarting with the latest version...")
+	const scriptPath = path.resolve(process.argv[1])
+	await new Promise<void>((resolve, reject) => {
+		const child = spawn(process.execPath, [scriptPath, ...args], {
+			cwd: rootPath,
+			stdio: "inherit",
+			windowsHide: true,
+		})
+		child.on("error", reject)
+		child.on("close", (code) => {
+			process.exitCode = code ?? 1
+			resolve()
+		})
+	})
+	process.exit()
+}
+
 async function cloneEquicord(): Promise<void> {
 	console.log("Cloning Equicord...")
 	fs.mkdirSync(path.dirname(equicordPath), { recursive: true })
@@ -230,6 +254,8 @@ async function main(): Promise<void> {
 		console.log("  --help         Show this help")
 		return
 	}
+
+	await ensureUpdaterIsCurrent(process.argv.slice(2))
 
 	if (args.has("--reset")) return await reset(noRestart)
 	if (args.has("--inject")) return await inject(noRestart)

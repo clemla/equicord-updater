@@ -126,20 +126,7 @@ async function build(): Promise<void> {
 	await runPnpm(["build"])
 }
 
-async function inject(noRestart = false): Promise<void> {
-	if (!fs.existsSync(equicordPath)) {
-		throw new Error("Equicord is not installed. Run with --reset or --auto-update first.")
-	}
-
-	await installDependencies()
-	console.log("Injecting Equicord into Discord...")
-	const { stdout, stderr } = await runPnpm(["inject", "--branch", "auto"])
-
-	if (noRestart) {
-		console.log("Discord restart skipped.")
-		return
-	}
-
+async function startDiscord(): Promise<void> {
 	let command: string
 	let args: string[] = []
 
@@ -177,11 +164,29 @@ async function inject(noRestart = false): Promise<void> {
 	child.unref()
 }
 
-async function autoUpdate(noRestart = false): Promise<void> {
+async function inject(noRestart = false): Promise<void> {
+	if (!fs.existsSync(equicordPath)) {
+		throw new Error("Equicord is not installed. Run with --reset or --auto-update first.")
+	}
+
+	await installDependencies()
+	console.log("Injecting Equicord into Discord...")
+	await runPnpm(["inject", "--branch", "auto"])
+
+	if (noRestart) {
+		console.log("Discord restart skipped.")
+		return
+	}
+
+	await startDiscord()
+}
+
+async function autoUpdate(noRestart = false, startWhenUnchanged = false): Promise<void> {
 	const changed = await update()
 
 	if (!changed) {
 		console.log("Everything is already up to date. Nothing to do.")
+		if (startWhenUnchanged && !noRestart) await startDiscord()
 		return
 	}
 
@@ -217,6 +222,7 @@ async function main(): Promise<void> {
 		console.log("\nUsage: equicord-updater [option]")
 		console.log("\nOptions:")
 		console.log("  --auto-update  Check for updates, build and inject only when needed (default)")
+		console.log("  --start        Launch Discord even when no updates are available")
 		console.log("  --update       Pull Equicord and plugin updates without building or injecting")
 		console.log("  --inject       Inject the current build into Discord")
 		console.log("  --reset        Delete and reinstall Equicord, then inject")
@@ -234,7 +240,7 @@ async function main(): Promise<void> {
 	}
 
 	// Running without an option also performs the automatic update.
-	await autoUpdate(noRestart)
+	await autoUpdate(noRestart, args.has("--start"))
 }
 
 main().catch((error: unknown) => {

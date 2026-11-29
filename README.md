@@ -82,6 +82,7 @@ The `0` hides the console window. The updater runs in the background after Windo
 ## ⚠️ Notes
 
 - Keep `config.json` in the updater project folder, alongside `package.json`.
+- The updater checks its own GitHub repository on every run. If a newer version is pulled, it automatically restarts using the updated code before continuing.
 - Updates use `git pull --ff-only`; local divergent changes will stop the update.
 - `bun run reset` permanently deletes the configured source checkout before cloning it again.
 - The updater needs access to the internet and the relevant Git repositories.

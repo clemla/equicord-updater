@@ -56,7 +56,7 @@ Edit `config.json` to choose the mod repository and the plugins you want:
 
 ## 🕒 Automate updates on Windows
 
-You can run the updater silently every time you sign in to Windows.
+You can run the updater silently every time you sign in to Windows. It will launch Discord even when no updates are available.
 
 1. Change the path below to where you cloned this repository.
 2. Save it as `equicord-updater.vbs`.
@@ -64,14 +64,15 @@ You can run the updater silently every time you sign in to Windows.
 
 ```vbscript
 Set oShell = CreateObject("WScript.Shell")
-oShell.Run "bun ""C:\path\to\updater\main.ts"" --auto-update", 0, False
+oShell.CurrentDirectory = "C:\path\to\equicord-updater"
+oShell.Run "bun run update --start", 0, False
 ```
 
 The `0` hides the console window. The updater runs in the background after Windows startup.
 
 ### Other schedulers
 
-- **Windows Task Scheduler**: create a task triggered at logon or on a schedule, and run `bun.exe` with arguments `"C:\path\to\updater\main.ts" --auto-update`.
+- **Windows Task Scheduler**: create a task triggered at logon or on a schedule, and set **Start in** to `C:\path\to\equicord-updater`, then run `bun.exe` with arguments `run update --start`.
 - **Linux / macOS cron**: add a scheduled command, for example:
 
 ```cron

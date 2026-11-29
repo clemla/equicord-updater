@@ -47,8 +47,8 @@ Edit `config.json` to choose the mod repository and the plugins you want:
 
 | Command | Description |
 | --- | --- |
-| `bun run start` | Check for updates; build and inject only if something changed. |
-| `bun run update` | Same as above (automatic update). |
+| `bun run start` | Check for updates; build and inject if needed, then launch Discord. |
+| `bun run update` | Check for updates and build/inject if needed, without launching Discord when nothing changed. |
 | `bun run pull` | Pull source and plugin updates without building or injecting. |
 | `bun run inject` | Inject the current checkout into Discord (installs dependencies first). |
 | `bun run reset` | Delete and reinstall the source checkout, then build and inject. |
